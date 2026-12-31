@@ -28,13 +28,21 @@ header h1{font-size:22px;margin-right:auto}
 #lamp.up{background:#12a150;box-shadow:none}#lamp.hit{transform:scale(1.5)}
 #midiMsg{font-size:15px;color:var(--soft)}#port{width:auto;max-width:220px}
 #vol{width:90px;accent-color:var(--ink)}header label{display:flex;align-items:center;gap:8px;font-size:15px}
+#snd{display:flex;align-items:center;gap:8px;background:none;color:var(--ink);padding-inline:4px;font-size:15px}
+#sndTxt{min-width:4.8em;text-align:left;white-space:nowrap}
+#snd i{width:42px;height:24px;border-radius:12px;border:2px solid var(--soft);position:relative}
+#snd i::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--soft);transition:transform .15s}
+#snd[aria-checked=true] i{background:var(--ink);border-color:var(--ink)}
+#snd[aria-checked=true] i::after{background:var(--bg);transform:translateX(18px)}
+#volLab.off{opacity:.45}
 </style>
 <header><div class="wrap">
 <h1>Piano chord trainer</h1>
 <span id="midiMsg" role="status"><i id="lamp"></i><span id="midiTxt">MIDI keyboard not connected</span></span>
 <select id="port" aria-label="MIDI input" hidden></select>
 <button id="connect">Connect MIDI keyboard</button>
-<label>Volume <input id="vol" type="range" min="0" max="100" value="60"></label>
+<button id="snd" role="switch" aria-checked="true" aria-label="Sound"><i></i><span id="sndTxt">Sound on</span></button>
+<label id="volLab">Volume <input id="vol" type="range" min="0" max="100" value="60"></label>
 </div></header>
 
 <style>
@@ -86,7 +94,7 @@ header h1{font-size:22px;margin-right:auto}
 </style>
 <style>
 /* Size of the chord section and the piano: 1 is full size, .9 is 10% smaller */
-:root{--size:.9}
+:root{--size:.7}
 #stage .wrap{zoom:var(--size);max-width:calc(1240px/var(--size));padding-inline:calc(max(16px,3vw)/var(--size))}
 #piano{zoom:var(--size);width:calc(100%*var(--size))}
 </style>
@@ -202,7 +210,7 @@ const C=[
 {id:'dom',t:'Dominant 7ths round the circle',d:'Each 7th chord leads to the next, all 12 of them',m:'maj',f:k=>[...seq(12).map(i=>chord(MAJ[mod(k-i,12)],'7')),chord(MAJ[k],'maj')]}
 ];
 // ---------- state ----------
-const S={ch:'145',key:0,style:'block',pos:'smooth',guide:'always',hand:'R',size:'49',vol:60,done:{}};
+const S={ch:'145',key:0,style:'block',pos:'smooth',guide:'always',hand:'R',size:'49',vol:60,snd:true,done:{}};
 try{Object.assign(S,JSON.parse(localStorage.getItem('chordTrainer')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('chordTrainer',JSON.stringify(S))}catch(e){}};
 let steps=[],at=0,slips=0,shown=false,fin=false,free=false,custom=null,t0=0,arp=0,arpPrev=0,seqNow=[],fresh=false,timer=0,lastC=null,recent=[],lo=36,hi=84;
@@ -234,9 +242,9 @@ function fingers(c){const n=c.pcs.length,L=S.hand=='L',arpg=['up','down','updown
   if(arpg)return n==4?(L?'54321':'12345'):L?['5421','5421','5321'][c.inv]:['1235','1245','1245'][c.inv];
   return n==4?(L?'5321':'1235'):L?['531','531','521'][c.inv]:['135','125','135'][c.inv]}
 // ---------- sound ----------
-let ac,out;const voices={};
-function audio(){try{if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createGain();const k=ac.createDynamicsCompressor();out.connect(k).connect(ac.destination);out.gain.value=S.vol/100}if(ac.state=='suspended')ac.resume()}catch(e){}}
-function sound(n,vel=90,at=0,dur=0){if(!ac||ac.state!='running')return;mute(n,1);
+let ac,out;const voices={},level=()=>S.snd?S.vol/100:0;
+function audio(){try{if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createGain();const k=ac.createDynamicsCompressor();out.connect(k).connect(ac.destination);out.gain.value=level()}if(ac.state=='suspended')ac.resume()}catch(e){}}
+function sound(n,vel=90,at=0,dur=0){if(!S.snd||!ac||ac.state!='running')return;mute(n,1);
   const t=ac.currentTime+at,g=ac.createGain(),f=ac.createBiquadFilter(),hz=440*2**((n-69)/12),len=Math.max(1.2,5-(n-36)/18);
   f.type='lowpass';f.frequency.setValueAtTime(hz*(3+vel/18),t);f.frequency.exponentialRampToValueAtTime(hz*2,t+1.2);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.32*(vel/127)**1.3+.03,t+.004);g.gain.exponentialRampToValueAtTime(.0004,t+len);
@@ -345,7 +353,7 @@ function ref(){const c=chord($('rroot').value,$('rq').value),n=c.pcs.length;
   $('cards').innerHTML=[...Array(n).keys()].map(inv=>{const v=voice(c,inv,48+c.pcs[inv]),l=48,{a,w}=keyX(l,v[v.length-1]>71?79:71),W=300/w,H=88,col=hue(c);
     const kk=k=>{const i=v.indexOf(k.n),x=k.b?k.x*W-W*.31:k.x*W,wd=k.b?W*.62:W,h=k.b?H*.6:H;return`<rect x="${x}" y="0" width="${wd}" height="${h}" fill="${i>=0?`oklch(.72 .17 ${col})`:k.b?'#1a1518':'#fffdfa'}" stroke="#6d6468" stroke-width=".8"/>${i>=0?`<text x="${x+wd/2}" y="${h-8}" font-size="${k.b?10:13}" font-weight="600" text-anchor="middle" fill="#1a1518">${pretty(c.names[(inv+i)%n])}</text>`:''}`};
     return`<button data-v="${v}" aria-label="Hear ${cname(c,inv)}"><strong>${cname(c,inv)}</strong>, ${POS[inv].toLowerCase()}<svg viewBox="0 0 300 ${H}">${a.filter(k=>!k.b).map(kk).join('')}${a.filter(k=>k.b).map(kk).join('')}</svg></button>`}).join('')}
-const demo=(v,arpg)=>{audio();const go=()=>v.forEach((n,i)=>sound(n,85,arpg?i*.28:0,arpg?.6:1.6));ac&&ac.state!='running'?ac.resume().then(go):go()};
+const demo=(v,arpg)=>{if(!S.snd)return say('Sound is off. Switch it on at the top of the page to hear this.');audio();const go=()=>v.forEach((n,i)=>sound(n,85,arpg?i*.28:0,arpg?.6:1.6));ac&&ac.state!='running'?ac.resume().then(go):go()};
 // ---------- MIDI ----------
 let midi,inp;
 const dawPort=p=>/DAW|MIDIIN2|MIDI ?(In )?2/i.test(p.name||'');
@@ -360,7 +368,7 @@ function listen(p){if(inp&&inp!==p){inp.onmidimessage=null;[...held].forEach(off
     else if(ty==0xb0&&d1==64)setPedal(d2>63);else if(ty==0xb0&&(d1==123||d1==120))[...held].forEach(off)};
   $('connect').hidden=true;msg(p.name+' connected',1)}
 let fl;function flash(){$('lamp').classList.add('hit');clearTimeout(fl);fl=setTimeout(()=>$('lamp').classList.remove('hit'),120);
-  if(ac&&ac.state!='running'||!ac)$('midiTxt').textContent='Click anywhere once to turn the sound on'; else if(inp)$('midiTxt').textContent=inp.name+' connected'}
+  if(S.snd&&(!ac||ac.state!='running'))$('midiTxt').textContent='Click anywhere once to turn the sound on'; else if(inp)$('midiTxt').textContent=inp.name+' connected'}
 async function connect(){
   if(!navigator.requestMIDIAccess)return msg('This browser has no MIDI support. Open this file in Chrome or Edge.');
   msg('Waiting for permission…');
@@ -369,7 +377,9 @@ async function connect(){
 // ---------- events ----------
 $('connect').onclick=()=>{audio();connect()};
 $('port').onchange=e=>listen(midi.inputs.get(e.target.value));
-$('vol').oninput=e=>{S.vol=+e.target.value;if(out)out.gain.value=S.vol/100;save()};
+$('vol').oninput=e=>{S.vol=+e.target.value;if(out)out.gain.value=level();save()};
+const drawSound=()=>{$('snd').setAttribute('aria-checked',S.snd);$('sndTxt').textContent=S.snd?'Sound on':'Sound off';$('vol').disabled=!S.snd;$('volLab').className=S.snd?'':'off'};
+$('snd').onclick=()=>{S.snd=!S.snd;if(out)out.gain.value=level();if(!S.snd)Object.keys(voices).forEach(mute);else{audio();if(/^Sound is off/.test($('coach').textContent))say('')}drawSound();save()};drawSound();
 addEventListener('pointerdown',audio);
 $('hear').onclick=()=>{const c=cur();if(c)demo(pattern(c.v),S.style!='block')};
 $('show').onclick=()=>{shown=true;target();paint()};
