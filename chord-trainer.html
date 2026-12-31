@@ -84,6 +84,12 @@ header h1{font-size:22px;margin-right:auto}
 .k.bad{background:repeating-linear-gradient(45deg,#6d6468 0 5px,#3c3538 5px 10px);color:#fff}
 .k.bad span{background:#1a1518;padding:0 3px;border-radius:3px}
 </style>
+<style>
+/* Size of the chord section and the piano: 1 is full size, .9 is 10% smaller */
+:root{--size:.9}
+#stage .wrap{zoom:var(--size);max-width:calc(1240px/var(--size));padding-inline:calc(max(16px,3vw)/var(--size))}
+#piano{zoom:var(--size);width:calc(100%*var(--size))}
+</style>
 <section id="case" aria-label="Piano keyboard"><div id="pscroll"><div id="piano"></div></div></section>
 
 <style>
